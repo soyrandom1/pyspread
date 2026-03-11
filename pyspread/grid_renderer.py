@@ -915,3 +915,42 @@ class CellRenderer:
                 self.paint_content(rrect)
 
             self.paint_borders(rect)
+            self.paint_validation_indicator(rect)
+
+    def paint_validation_indicator(self, rect: QRectF):
+        """Paint validation error indicator if cell has validation error.
+
+        Draws a red border around cells that fail validation.
+
+        :param rect: Cell rect
+        """
+
+        # Check if cell has a validation error
+        code_array = self.grid.model.code_array
+        if not hasattr(code_array, 'cell_validations'):
+            return
+
+        validation_result = code_array.cell_validations.validate_cell(
+            self.key, code_array[self.key]
+        )
+
+        if validation_result.is_valid:
+            return
+
+        # Draw red validation error border
+        error_color = QColor(220, 53, 69)  # Bootstrap danger red
+        error_pen = QPen(error_color, 2 * self.grid.zoom)
+        error_pen.setStyle(Qt.PenStyle.SolidLine)
+
+        self.painter.setPen(error_pen)
+        self.painter.setBrush(QBrush(Qt.BrushStyle.NoBrush))
+
+        # Draw rectangle slightly inset from cell border
+        inset = 1 * self.grid.zoom
+        error_rect = QRectF(
+            rect.x() + inset,
+            rect.y() + inset,
+            rect.width() - 2 * inset,
+            rect.height() - 2 * inset
+        )
+        self.painter.drawRect(error_rect)

@@ -467,6 +467,7 @@ class DictGrid(KeyValueStore):
     the following attributes:
 
     * :attr:`~DictGrid.cell_attributes` -  Stores cell formatting attributes
+    * :attr:`~DictGrid.cell_validations` -  Stores cell validation rules
     * :attr:`~DictGrid.macros` - String of all macros
 
     This class represents layer 1 of the model.
@@ -485,6 +486,13 @@ class DictGrid(KeyValueStore):
 
         # Instance of :class:`CellAttributes`
         self.cell_attributes = CellAttributes()
+
+        # Instance of :class:`CellValidations` for data validation rules
+        try:
+            from pyspread.lib.validation import CellValidations
+        except ImportError:
+            from lib.validation import CellValidations
+        self.cell_validations = CellValidations()
 
         # Macros as string
         self.macros = u""
@@ -670,6 +678,25 @@ class DataArray:
         # First empty cell_attributes
         self.cell_attributes[:] = []
         self.cell_attributes.extend(value)
+
+    @property
+    def cell_validations(self):
+        """cell_validations interface to dict_grid"""
+
+        return self.dict_grid.cell_validations
+
+    @cell_validations.setter
+    def cell_validations(self, value):
+        """cell_validations interface to dict_grid"""
+
+        try:
+            from pyspread.lib.validation import CellValidations
+        except ImportError:
+            from lib.validation import CellValidations
+
+        # First empty cell_validations
+        self.dict_grid.cell_validations = CellValidations()
+        self.dict_grid.cell_validations.extend(value)
 
     @property
     def macros(self) -> str:

@@ -120,6 +120,7 @@ class PysReader:
             "[shape]\n": self._pys2shape,
             "[grid]\n": self._pys2code,
             "[attributes]\n": self._pys2attributes,
+            "[validations]\n": self._pys2validations,
             "[row_heights]\n": self._pys2row_heights,
             "[col_widths]\n": self._pys2col_widths,
             "[macros]\n": self._pys2macros,
@@ -432,6 +433,34 @@ class PysReader:
             attr = CellAttribute(selection, tab, attr_dict)
             self.code_array.cell_attributes.append(attr)
 
+    def _pys2validations(self, line: str):
+        """Updates validations in code_array
+
+        :param line: Pys file line to be parsed
+
+        """
+
+        try:
+            from pyspread.lib.validation import (CellValidation, ValidationRule,
+                                                  ValidationType)
+        except ImportError:
+            from lib.validation import (CellValidation, ValidationRule,
+                                        ValidationType)
+
+        splitline = self._split_tidy(line)
+
+        selection_data = list(map(ast.literal_eval, splitline[:5]))
+        selection = Selection(*selection_data)
+
+        tab = int(splitline[5])
+
+        # Parse the validation rule data
+        rule_data = ast.literal_eval(splitline[6])
+        rule = ValidationRule.from_dict(rule_data)
+
+        validation = CellValidation(selection, tab, rule)
+        self.code_array.cell_validations.append(validation)
+
     def _pys2row_heights(self, line: str):
         """Updates row_heights in code_array
 
@@ -506,6 +535,7 @@ class PysWriter(object):
             ("[shape]\n", self._shape2pys),
             ("[grid]\n", self._code2pys),
             ("[attributes]\n", self._attributes2pys),
+            ("[validations]\n", self._validations2pys),
             ("[row_heights]\n", self._row_heights2pys),
             ("[col_widths]\n", self._col_widths2pys),
             ("[macros]\n", self._macros2pys),
@@ -522,9 +552,10 @@ class PysWriter(object):
     def __len__(self) -> int:
         """Returns how many lines will be written when saving the code_array"""
 
-        lines = 9  # Headers + 1 line version + 1 line shape
+        lines = 10  # Headers + 1 line version + 1 line shape
         lines += len(self.code_array.dict_grid)
         lines += len(self.code_array.cell_attributes)
+        lines += len(self.code_array.dict_grid.cell_validations)
         lines += len(self.code_array.dict_grid.row_heights)
         lines += len(self.code_array.dict_grid.col_widths)
         lines += self.code_array.dict_grid.macros.count('\n')
@@ -601,6 +632,25 @@ class PysWriter(object):
                     attr_dict_list.append(attr_dict[key])
 
             line_list = list(map(repr, sel_list + tab_list + attr_dict_list))
+
+            yield u"\t".join(line_list) + u"\n"
+
+    def _validations2pys(self) -> Iterable[str]:
+        """Returns cell validation information in pys format
+
+        Format:
+        <selection[0]>\t[...]\t<tab>\t<rule_dict>\n
+
+        """
+
+        for selection, tab, rule in self.code_array.cell_validations:
+            sel_list = [selection.block_tl, selection.block_br,
+                        selection.rows, selection.columns, selection.cells]
+
+            tab_list = [tab]
+            rule_dict = rule.to_dict()
+
+            line_list = list(map(repr, sel_list + tab_list)) + [repr(rule_dict)]
 
             yield u"\t".join(line_list) + u"\n"
 

@@ -1806,3 +1806,300 @@ class PrintPreviewDialog(QPrintPreviewDialog):
             self.combo_zoom.setCurrentText(str(round(zoom_factor*100, 1))+"%")
         else:
             super().wheelEvent(event)
+
+
+class DataValidationDialog(QDialog):
+    """Modal dialog for setting up cell data validation rules"""
+
+    validation_types = [
+        ("Number Range", "number_range"),
+        ("Text Length", "text_length"),
+        ("Text Pattern (Regex)", "text_pattern"),
+        ("List of Values", "value_list"),
+        ("Custom Expression", "custom"),
+    ]
+
+    def __init__(self, parent: QWidget, selection, table: int,
+                 existing_rule=None):
+        """
+        :param parent: Parent widget (main window)
+        :param selection: Cell selection to apply validation to
+        :param table: Current table number
+        :param existing_rule: Existing ValidationRule to edit, or None
+
+        """
+
+        super().__init__(parent)
+
+        try:
+            from pyspread.lib.validation import ValidationRule, ValidationType
+        except ImportError:
+            from lib.validation import ValidationRule, ValidationType
+
+        self.ValidationRule = ValidationRule
+        self.ValidationType = ValidationType
+        self.selection = selection
+        self.table = table
+        self.existing_rule = existing_rule
+
+        self.setWindowTitle("Data Validation")
+        self.setMinimumWidth(400)
+        self.setMinimumHeight(350)
+
+        self._create_widgets()
+        self._layout()
+        self._connect_signals()
+
+        if existing_rule:
+            self._load_existing_rule(existing_rule)
+
+    def _create_widgets(self):
+        """Create dialog widgets"""
+
+        # Validation type selector
+        self.type_label = QLabel("Validation Type:")
+        self.type_combo = QComboBox()
+        for display_name, _ in self.validation_types:
+            self.type_combo.addItem(display_name)
+
+        # Parameters group box
+        self.params_groupbox = QGroupBox("Parameters")
+
+        # Number range parameters
+        self.min_label = QLabel("Minimum:")
+        self.min_edit = QLineEdit()
+        self.min_edit.setPlaceholderText("Leave empty for no minimum")
+        self.max_label = QLabel("Maximum:")
+        self.max_edit = QLineEdit()
+        self.max_edit.setPlaceholderText("Leave empty for no maximum")
+
+        # Text length parameters
+        self.min_length_label = QLabel("Minimum Length:")
+        self.min_length_edit = QLineEdit()
+        self.min_length_edit.setPlaceholderText("0")
+        self.max_length_label = QLabel("Maximum Length:")
+        self.max_length_edit = QLineEdit()
+        self.max_length_edit.setPlaceholderText("Leave empty for no maximum")
+
+        # Pattern parameter
+        self.pattern_label = QLabel("Pattern (Regex):")
+        self.pattern_edit = QLineEdit()
+        self.pattern_edit.setPlaceholderText("e.g., ^[A-Z]{2}\\d{4}$")
+
+        # Value list parameter
+        self.values_label = QLabel("Allowed Values:")
+        self.values_edit = QLineEdit()
+        self.values_edit.setPlaceholderText("Comma-separated: value1, value2, value3")
+
+        # Custom expression parameter
+        self.expression_label = QLabel("Expression:")
+        self.expression_edit = QLineEdit()
+        self.expression_edit.setPlaceholderText("e.g., value > 0 and value < 100")
+
+        # Options group box
+        self.options_groupbox = QGroupBox("Options")
+        self.allow_blank_checkbox = QCheckBox("Allow blank values")
+        self.allow_blank_checkbox.setChecked(True)
+
+        # Error message
+        self.error_message_label = QLabel("Custom Error Message:")
+        self.error_message_edit = QLineEdit()
+        self.error_message_edit.setPlaceholderText("Leave empty for default message")
+
+        # Button box
+        self.button_box = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok |
+            QDialogButtonBox.StandardButton.Cancel
+        )
+
+        # Remove validation button
+        self.remove_button = QPushButton("Remove Validation")
+        self.remove_button.setEnabled(self.existing_rule is not None)
+
+    def _layout(self):
+        """Layout dialog widgets"""
+
+        main_layout = QVBoxLayout(self)
+
+        # Type selection
+        type_layout = QFormLayout()
+        type_layout.addRow(self.type_label, self.type_combo)
+        main_layout.addLayout(type_layout)
+
+        # Parameters (stacked)
+        params_layout = QFormLayout()
+        params_layout.addRow(self.min_label, self.min_edit)
+        params_layout.addRow(self.max_label, self.max_edit)
+        params_layout.addRow(self.min_length_label, self.min_length_edit)
+        params_layout.addRow(self.max_length_label, self.max_length_edit)
+        params_layout.addRow(self.pattern_label, self.pattern_edit)
+        params_layout.addRow(self.values_label, self.values_edit)
+        params_layout.addRow(self.expression_label, self.expression_edit)
+        self.params_groupbox.setLayout(params_layout)
+        main_layout.addWidget(self.params_groupbox)
+
+        # Options
+        options_layout = QVBoxLayout()
+        options_layout.addWidget(self.allow_blank_checkbox)
+        error_layout = QFormLayout()
+        error_layout.addRow(self.error_message_label, self.error_message_edit)
+        options_layout.addLayout(error_layout)
+        self.options_groupbox.setLayout(options_layout)
+        main_layout.addWidget(self.options_groupbox)
+
+        # Buttons
+        button_layout = QHBoxLayout()
+        button_layout.addWidget(self.remove_button)
+        button_layout.addStretch()
+        button_layout.addWidget(self.button_box)
+        main_layout.addLayout(button_layout)
+
+        self.setLayout(main_layout)
+
+        # Initially show number range fields
+        self._update_visible_fields(0)
+
+    def _connect_signals(self):
+        """Connect widget signals"""
+
+        self.type_combo.currentIndexChanged.connect(self._update_visible_fields)
+        self.button_box.accepted.connect(self.accept)
+        self.button_box.rejected.connect(self.reject)
+        self.remove_button.clicked.connect(self._on_remove)
+
+    def _update_visible_fields(self, index: int):
+        """Show/hide parameter fields based on validation type"""
+
+        validation_type = self.validation_types[index][1]
+
+        # Hide all parameter fields
+        for widget in [self.min_label, self.min_edit,
+                       self.max_label, self.max_edit,
+                       self.min_length_label, self.min_length_edit,
+                       self.max_length_label, self.max_length_edit,
+                       self.pattern_label, self.pattern_edit,
+                       self.values_label, self.values_edit,
+                       self.expression_label, self.expression_edit]:
+            widget.setVisible(False)
+
+        # Show relevant fields
+        if validation_type == "number_range":
+            for widget in [self.min_label, self.min_edit,
+                           self.max_label, self.max_edit]:
+                widget.setVisible(True)
+        elif validation_type == "text_length":
+            for widget in [self.min_length_label, self.min_length_edit,
+                           self.max_length_label, self.max_length_edit]:
+                widget.setVisible(True)
+        elif validation_type == "text_pattern":
+            for widget in [self.pattern_label, self.pattern_edit]:
+                widget.setVisible(True)
+        elif validation_type == "value_list":
+            for widget in [self.values_label, self.values_edit]:
+                widget.setVisible(True)
+        elif validation_type == "custom":
+            for widget in [self.expression_label, self.expression_edit]:
+                widget.setVisible(True)
+
+    def _load_existing_rule(self, rule):
+        """Load existing rule values into the dialog"""
+
+        # Find and set the validation type
+        for i, (_, type_value) in enumerate(self.validation_types):
+            if type_value == rule.validation_type.value:
+                self.type_combo.setCurrentIndex(i)
+                break
+
+        # Load parameters
+        params = rule.params
+        if rule.validation_type == self.ValidationType.NUMBER_RANGE:
+            if params.get("min") is not None:
+                self.min_edit.setText(str(params["min"]))
+            if params.get("max") is not None:
+                self.max_edit.setText(str(params["max"]))
+        elif rule.validation_type == self.ValidationType.TEXT_LENGTH:
+            if params.get("min_length") is not None:
+                self.min_length_edit.setText(str(params["min_length"]))
+            if params.get("max_length") is not None:
+                self.max_length_edit.setText(str(params["max_length"]))
+        elif rule.validation_type == self.ValidationType.TEXT_PATTERN:
+            if params.get("pattern"):
+                self.pattern_edit.setText(params["pattern"])
+        elif rule.validation_type == self.ValidationType.VALUE_LIST:
+            if params.get("values"):
+                self.values_edit.setText(", ".join(str(v) for v in params["values"]))
+        elif rule.validation_type == self.ValidationType.CUSTOM:
+            if params.get("expression"):
+                self.expression_edit.setText(params["expression"])
+
+        # Load options
+        self.allow_blank_checkbox.setChecked(rule.allow_blank)
+        if rule.error_message:
+            self.error_message_edit.setText(rule.error_message)
+
+    def _on_remove(self):
+        """Handle remove validation button"""
+
+        self.done(2)  # Custom return code for removal
+
+    def get_validation_rule(self):
+        """Build and return the ValidationRule from dialog inputs"""
+
+        type_index = self.type_combo.currentIndex()
+        type_value = self.validation_types[type_index][1]
+        validation_type = self.ValidationType(type_value)
+
+        params = {}
+
+        if validation_type == self.ValidationType.NUMBER_RANGE:
+            min_text = self.min_edit.text().strip()
+            max_text = self.max_edit.text().strip()
+            if min_text:
+                try:
+                    params["min"] = float(min_text)
+                except ValueError:
+                    pass
+            if max_text:
+                try:
+                    params["max"] = float(max_text)
+                except ValueError:
+                    pass
+
+        elif validation_type == self.ValidationType.TEXT_LENGTH:
+            min_len_text = self.min_length_edit.text().strip()
+            max_len_text = self.max_length_edit.text().strip()
+            if min_len_text:
+                try:
+                    params["min_length"] = int(min_len_text)
+                except ValueError:
+                    pass
+            if max_len_text:
+                try:
+                    params["max_length"] = int(max_len_text)
+                except ValueError:
+                    pass
+
+        elif validation_type == self.ValidationType.TEXT_PATTERN:
+            pattern = self.pattern_edit.text().strip()
+            if pattern:
+                params["pattern"] = pattern
+
+        elif validation_type == self.ValidationType.VALUE_LIST:
+            values_text = self.values_edit.text().strip()
+            if values_text:
+                params["values"] = [v.strip() for v in values_text.split(",")]
+
+        elif validation_type == self.ValidationType.CUSTOM:
+            expression = self.expression_edit.text().strip()
+            if expression:
+                params["expression"] = expression
+
+        error_message = self.error_message_edit.text().strip()
+        allow_blank = self.allow_blank_checkbox.isChecked()
+
+        return self.ValidationRule(
+            validation_type=validation_type,
+            params=params,
+            error_message=error_message,
+            allow_blank=allow_blank
+        )

@@ -1906,6 +1906,58 @@ class Workflows:
                                                  selected_idx, description)
                 self.main_window.undo_stack.push(command)
 
+    def data_validation(self):
+        """Opens data validation dialog for current selection."""
+
+        try:
+            from pyspread.dialogs import DataValidationDialog
+            from pyspread.lib.validation import CellValidation, ValidationRule
+        except ImportError:
+            from dialogs import DataValidationDialog
+            from lib.validation import CellValidation, ValidationRule
+
+        grid = self.main_window.focused_grid
+        model = grid.model
+        code_array = model.code_array
+
+        selection = grid.selection
+        table = grid.table
+
+        # Check if there's an existing rule for this selection
+        existing_rule = None
+        for sel, tab, rule in code_array.cell_validations:
+            if sel == selection and tab == table:
+                existing_rule = rule
+                break
+
+        dialog = DataValidationDialog(
+            self.main_window, selection, table, existing_rule
+        )
+        result = dialog.exec()
+
+        if result == 2:  # Remove validation
+            code_array.cell_validations.remove_for_selection(selection, table)
+            code_array.cell_validations.clear_cache()
+            grid.model.dataChanged.emit(
+                grid.model.index(0, 0),
+                grid.model.index(model.shape[0] - 1, model.shape[1] - 1)
+            )
+        elif result == 1:  # OK - set validation
+            rule = dialog.get_validation_rule()
+
+            # Remove any existing rule for this selection first
+            code_array.cell_validations.remove_for_selection(selection, table)
+
+            # Add the new validation
+            validation = CellValidation(selection, table, rule)
+            code_array.cell_validations.append(validation)
+
+            # Trigger a refresh to show validation indicators
+            grid.model.dataChanged.emit(
+                grid.model.index(0, 0),
+                grid.model.index(model.shape[0] - 1, model.shape[1] - 1)
+            )
+
     # Macro menufilepath
 
     def _read_svg_str(self, filepath, encoding):

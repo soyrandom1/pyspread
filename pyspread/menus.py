@@ -251,6 +251,9 @@ class FormatMenu(QMenu):
         self.addAction(actions.merge_cells)
 
         self.addSeparator()
+        self.addAction(actions.data_validation)
+
+        self.addSeparator()
 
         self.rotation_submenu = self.addMenu(_('Rotation'))
         self.rotation_submenu.addAction(actions.rotate_0)
@@ -470,6 +473,8 @@ class GridContextMenu(QMenu):
         self.addSeparator()
         self.addAction(actions.delete_rows)
         self.addAction(actions.delete_columns)
+        self.addSeparator()
+        self.addAction(actions.data_validation)
 
 
 class HorizontalHeaderContextMenu(QMenu):

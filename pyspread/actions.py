@@ -589,6 +589,11 @@ class MainWindowActions(AttrDict):
                                   checkable=True,
                                   statustip='Merge/unmerge selected cells')
 
+        self.data_validation = Action(self.parent, "Data validation...",
+                                      self.parent.workflows.data_validation,
+                                      statustip='Set validation rules for '
+                                                'selected cells')
+
         self.rotate_0 = Action(self.parent, "0°",
                                self.parent.grid.on_rotate_0,
                                icon=Icon.rotate_0,
