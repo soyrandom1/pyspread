@@ -153,6 +153,10 @@ class IconPath:
     button = ACTION_PATH / 'format-button.svg'
     merge_cells = ACTION_PATH / 'format-merge-cells.svg'
 
+    # Data validation icons
+    data_validation = ACTION_PATH / 'format-check-spelling.svg'
+    manage_validation = ACTION_PATH / 'format-check-spelling.svg'
+
     # Macro menu icons
     insert_image = ACTION_PATH / 'macro-insert-image.svg'
     link_image = ACTION_PATH / 'macro-link-image.svg'

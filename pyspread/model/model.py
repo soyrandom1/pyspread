@@ -468,6 +468,7 @@ class DictGrid(KeyValueStore):
 
     * :attr:`~DictGrid.cell_attributes` -  Stores cell formatting attributes
     * :attr:`~DictGrid.macros` - String of all macros
+    * :attr:`~DictGrid.cell_validation` - Stores cell validation rules
 
     This class represents layer 1 of the model.
 
@@ -491,6 +492,13 @@ class DictGrid(KeyValueStore):
 
         self.row_heights = defaultdict(float)  # Keys have format (row, table)
         self.col_widths = defaultdict(float)  # Keys have format (col, table)
+
+        # Cell validation rules
+        try:
+            from pyspread.validation import CellValidation
+        except ImportError:
+            from validation import CellValidation
+        self.cell_validation = CellValidation()
 
     def __getitem__(self, key: Tuple[int, int, int]) -> Any:
         """

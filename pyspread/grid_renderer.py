@@ -900,6 +900,55 @@ class CellRenderer:
 
         self.painter.restore()
 
+    def paint_validation_indicator(self, rect: QRectF):
+        """Paint validation error indicator (red border) if cell has invalid value
+
+        :param rect: Cell rect
+
+        """
+        code_array = self.grid.model.code_array
+        cell_validation = code_array.dict_grid.cell_validation
+        
+        rule = cell_validation.get_rule(self.key)
+        if rule is None:
+            return
+        
+        # Get the cell value (evaluated result)
+        try:
+            value = code_array[self.key]
+        except Exception:
+            value = None
+        
+        result = cell_validation.validate_cell(self.key, value, code_array)
+        
+        if not result.is_valid:
+            # Draw red border for invalid cells
+            error_color = QColor(220, 53, 69)  # Bootstrap red
+            pen = QPen(error_color)
+            pen.setWidthF(2.0 * self.grid.zoom)
+            self.painter.setPen(pen)
+            self.painter.setBrush(QBrush(Qt.BrushStyle.NoBrush))
+            
+            # Shrink rect slightly for inner border
+            indicator_rect = QRectF(
+                rect.x() + 1,
+                rect.y() + 1,
+                rect.width() - 2,
+                rect.height() - 2
+            )
+            self.painter.drawRect(indicator_rect)
+            
+            # Draw small triangle in corner as additional indicator
+            triangle_size = min(8 * self.grid.zoom, rect.width() / 4, rect.height() / 4)
+            triangle = QPolygonF([
+                QPointF(rect.x() + rect.width() - triangle_size, rect.y()),
+                QPointF(rect.x() + rect.width(), rect.y()),
+                QPointF(rect.x() + rect.width(), rect.y() + triangle_size),
+            ])
+            self.painter.setBrush(QBrush(error_color))
+            self.painter.setPen(QPen(Qt.PenStyle.NoPen))
+            self.painter.drawPolygon(triangle)
+
     def paint(self):
         """Paints the cell"""
 
@@ -915,3 +964,4 @@ class CellRenderer:
                 self.paint_content(rrect)
 
             self.paint_borders(rect)
+            self.paint_validation_indicator(rect)

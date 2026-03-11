@@ -282,6 +282,10 @@ class FormatMenu(QMenu):
         self.addAction(actions.line_color)
         self.addAction(actions.background_color)
 
+        self.addSeparator()
+        self.addAction(actions.data_validation)
+        self.addAction(actions.manage_validation)
+
 
 class MacroMenu(QMenu):
     """Macro menu for the main menubar"""
@@ -470,6 +474,8 @@ class GridContextMenu(QMenu):
         self.addSeparator()
         self.addAction(actions.delete_rows)
         self.addAction(actions.delete_columns)
+        self.addSeparator()
+        self.addAction(actions.data_validation)
 
 
 class HorizontalHeaderContextMenu(QMenu):

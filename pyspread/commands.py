@@ -1118,3 +1118,45 @@ class RemoveButtonCell(QUndoCommand):
                 grid.update_index_widgets()
 
         self.grid.model.dataChanged.emit(self.index, self.index)
+
+
+class SetCellValidation(QUndoCommand):
+    """Sets cell validation rules"""
+
+    def __init__(self, grid: QTableView, selection: Selection, table: int,
+                 new_rule, description: str):
+        """
+        :param grid: The main grid object
+        :param selection: Selection of cells to apply validation to
+        :param table: Table index
+        :param new_rule: New validation rule to apply
+        :param description: Command description
+        """
+        super().__init__(description)
+
+        self.grid = grid
+        self.selection = selection
+        self.table = table
+        self.new_rule = new_rule
+        self.old_entries = None
+
+    def redo(self):
+        """Apply validation rule"""
+        cell_validation = self.grid.model.code_array.dict_grid.cell_validation
+        
+        # Store old state for undo
+        self.old_entries = cell_validation.to_list()
+        
+        # Add the new rule
+        cell_validation.add_rule(self.selection, self.table, self.new_rule)
+        
+        self.grid.viewport().update()
+
+    def undo(self):
+        """Restore previous validation rules"""
+        cell_validation = self.grid.model.code_array.dict_grid.cell_validation
+        
+        if self.old_entries is not None:
+            cell_validation.from_list(self.old_entries)
+        
+        self.grid.viewport().update()

@@ -789,6 +789,19 @@ class MainWindowActions(AttrDict):
         self.border_width_group.addAction(self.format_borders_64)
         self.format_borders_1.setChecked(True)
 
+        # Data validation actions
+        self.data_validation = \
+            Action(self.parent, "Data validation...",
+                   self.parent.workflows.format_data_validation,
+                   icon=Icon.data_validation,
+                   statustip='Set data validation rules for selected cells')
+
+        self.manage_validation = \
+            Action(self.parent, "Manage validation rules...",
+                   self.parent.workflows.format_manage_validation,
+                   icon=Icon.manage_validation,
+                   statustip='View and manage all validation rules')
+
     def create_macro_actions(self):
         """Create actions for Macro menu"""
 

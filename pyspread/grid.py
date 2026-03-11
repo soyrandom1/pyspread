@@ -2128,9 +2128,21 @@ class GridTableModel(QAbstractTableModel):
 
         if role == Qt.ItemDataRole.ToolTipRole:
             value = self.code_array[key]
-            if value is None:
-                return ""
-            return wrap_text(safe_str(value))
+            tooltip_parts = []
+            
+            # Check for validation errors
+            cell_validation = self.code_array.dict_grid.cell_validation
+            rule = cell_validation.get_rule(key)
+            if rule is not None:
+                result = cell_validation.validate_cell(key, value, self.code_array)
+                if not result.is_valid:
+                    tooltip_parts.append(f"⚠ Validation Error: {result.error_message}")
+            
+            # Add cell value
+            if value is not None:
+                tooltip_parts.append(wrap_text(safe_str(value)))
+            
+            return "\n\n".join(tooltip_parts) if tooltip_parts else ""
 
         if role == Qt.ItemDataRole.DecorationRole:
             renderer = self.code_array.cell_attributes[key].renderer

@@ -123,6 +123,7 @@ class PysReader:
             "[row_heights]\n": self._pys2row_heights,
             "[col_widths]\n": self._pys2col_widths,
             "[macros]\n": self._pys2macros,
+            "[validation]\n": self._pys2validation,
         }
 
         # When converting old versions, cell attributes are required that
@@ -483,6 +484,20 @@ class PysReader:
 
         self.code_array.macros += line
 
+    def _pys2validation(self, line: str):
+        """Updates validation rules in code_array
+
+        :param line: Pys file line to be parsed
+
+        """
+        import json
+        try:
+            validation_data = json.loads(line.strip())
+            if isinstance(validation_data, list):
+                self.code_array.dict_grid.cell_validation.from_list(validation_data)
+        except (json.JSONDecodeError, ValueError):
+            pass
+
 
 class PysWriter(object):
     """Interface between code_array and pys file data
@@ -509,6 +524,7 @@ class PysWriter(object):
             ("[row_heights]\n", self._row_heights2pys),
             ("[col_widths]\n", self._col_widths2pys),
             ("[macros]\n", self._macros2pys),
+            ("[validation]\n", self._validation2pys),
         ])
 
     def __iter__(self) -> Iterable[str]:
@@ -641,3 +657,15 @@ class PysWriter(object):
 
         macros = self.code_array.dict_grid.macros
         yield macros
+
+    def _validation2pys(self) -> Iterable[str]:
+        """Returns validation rules in pys format
+
+        Format: JSON array of validation entries
+
+        """
+        import json
+        validation = self.code_array.dict_grid.cell_validation
+        validation_data = validation.to_list()
+        if validation_data:
+            yield json.dumps(validation_data) + u"\n"

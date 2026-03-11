@@ -1906,6 +1906,33 @@ class Workflows:
                                                  selected_idx, description)
                 self.main_window.undo_stack.push(command)
 
+    def format_data_validation(self):
+        """Opens data validation dialog for selected cells"""
+
+        try:
+            from pyspread.validation_dialog import ValidationDialog
+        except ImportError:
+            from validation_dialog import ValidationDialog
+
+        grid = self.main_window.focused_grid
+        selection = grid.selection
+        table = grid.table
+
+        dialog = ValidationDialog(self.main_window, grid, selection, table)
+        dialog.exec()
+
+    def format_manage_validation(self):
+        """Opens dialog to manage all validation rules"""
+
+        try:
+            from pyspread.validation_dialog import ValidationManagerDialog
+        except ImportError:
+            from validation_dialog import ValidationManagerDialog
+
+        grid = self.main_window.focused_grid
+        dialog = ValidationManagerDialog(self.main_window, grid)
+        dialog.exec()
+
     # Macro menufilepath
 
     def _read_svg_str(self, filepath, encoding):
